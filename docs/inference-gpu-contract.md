@@ -21,6 +21,11 @@ remain runtime/API concerns rather than organization defaults in the chart.
 
 The unchanged image is
 `ghcr.io/ggml-org/llama.cpp:server-cuda@sha256:1bacc872b168d2d10bfd8c220336f5a2cd464c07605936ec146ee5198832ffce`.
+The clean-cutover work leaves the runtime, chart, digest, values, schema, and
+templates unchanged. Tests assert the exact pinned runtime reference and that
+it is digest-only. Cross-repository rollout remains blocked on the infrastructure
+profile's separately missing immutable Code Factory chart/image coordinates and
+does not authorize publication, model migration, or live resource access.
 The supplied runtime assessment identifies build 11783, commit `339f3242c`,
 CUDA 12.8.90. The following **exact commit**, not upstream main, was inspected:
 
