@@ -5,6 +5,14 @@ environment. It does not install or configure NVIDIA drivers, the NVIDIA
 device plugin, node labels, or GPU sharing policy. Those are cluster
 prerequisites managed independently from an inference release.
 
+The checked-in chart metadata is version `0.0.0`, app version `0.1.0`.
+Published chart coordinates are supplied by the consumer. Namespace and PVC
+creation are the defaults; an optional local PV backed by an absolute host
+path can be enabled explicitly. Profiles are generic, have no chart-defined
+role defaults, and each receive a Deployment, fixed-replica HPA, and default
+ClusterIP Service. The HPA's minimum and maximum equal the configured replica
+count.
+
 Profiles that request `nvidia.com/gpu` require that resource to be advertised
 by the cluster and an allocation policy suitable for the workload. A
 `nodeSelector` selects labeled nodes; neither profile names nor resource
@@ -16,13 +24,43 @@ CPU/memory resources, replicas, arguments, storage, and node selection are
 per-profile values. `service.port` configures the llama-server listener, probes,
 Service, and optional Ingress backend together. Model selection and downloads
 remain runtime/API concerns rather than organization defaults in the chart.
+All profiles mount one `ReadWriteOnce` PVC for model data and a profile-specific
+native cache directory. RWO expresses an attachment guarantee, not a backup,
+cross-node concurrent-write guarantee, or isolation guarantee.
+
+The chart's Namespace, PV, PVC and workload resources do not establish
+authentication, authorization, NetworkPolicy, metrics, tracing, logging, or
+dashboard behavior. Keep annotations and `Retain` reclaim policy preserve
+resources for operator disposition; neither is a backup or recovery guarantee.
+Chart/template tests verify rendered structure, not live security controls,
+storage durability, cluster behavior, or operational readiness.
+
+## Consumer-owned immutable deployment
+
+The consumer selects and deploys the exact chart and image references. This
+repository does not own a consumer's namespace, storage implementation,
+cluster access, release operation, or Code Factory integration. The canonical
+UtopikLab chart/image pins are in
+[`infra-codefactory/organizations/utopiklab.yaml`](https://github.com/UtopikLab/infra-codefactory/blob/main/organizations/utopiklab.yaml);
+its consumer deployment contract is
+[`docs/organization-rollouts.md`](https://github.com/UtopikLab/infra-codefactory/blob/main/docs/organization-rollouts.md).
+Those source pins show that immutable Code Factory chart/image coordinates are
+present. They do **not** verify an actual pull, rollout, live endpoint,
+model-loaded readiness, or compatibility between live services; that status is
+**UNKNOWN**.
 
 ## Runtime support evidence (read-only source inspection, 2026-10-29)
 
 The unchanged image is
 `ghcr.io/ggml-org/llama.cpp:server-cuda@sha256:1bacc872b168d2d10bfd8c220336f5a2cd464c07605936ec146ee5198832ffce`.
-The supplied runtime assessment identifies build 11783, commit `339f3242c`,
-CUDA 12.8.90. The following **exact commit**, not upstream main, was inspected:
+The clean-cutover work leaves the runtime, chart, digest, values, schema, and
+templates unchanged. Tests assert the exact pinned runtime reference and that
+it is digest-only. This is chart evidence about the checked-in reference; it is
+not evidence that the consumer selected, pulled, or deployed the same artifact.
+The following is **upstream llama.cpp source evidence**, distinct from verified
+chart rendering. The supplied runtime assessment identifies build 11783, commit
+`339f3242c`, CUDA 12.8.90. The following **exact commit**, not upstream main,
+was inspected:
 
 - [`common/arg.cpp`](https://github.com/ggml-org/llama.cpp/blob/339f3242c/common/arg.cpp):
   lines 1520–1538 define `--threads` (generation) and `--threads-batch`
@@ -58,10 +96,15 @@ Full GPU-layer offload uses only the plugin-assigned visible GPU. This is not a
 claim that every computation executes on GPU. No KV precision, batch precision,
 flash-attention, fit-policy or performance-gain tuning is introduced.
 
-This evidence establishes supported syntax and source-level forwarding, not
-live child arguments or measured peak GPU memory. Those remain rollout
-verification gates. Do not silently reduce context, change quantization, or
-fall back to shared GPUs if memory validation fails.
+This upstream evidence establishes supported syntax and source-level
+forwarding, not live child arguments, measured peak GPU memory, or live Code
+Factory compatibility. The chart evidence separately verifies argument arrays,
+the configured container port, the single shared RWO claim, and `/health`
+probes in rendered resources. Router `/health` is a router-process health
+signal only; the chart has no model-loaded readiness guarantee. Actual child
+arguments, model loading, cache usability, memory fit, and end-to-end readiness
+remain rollout verification gates. Do not silently reduce context, change
+quantization, or fall back to shared GPUs if memory validation fails.
 
 ## Rollout and rollback prerequisites — separately authorized maintenance only
 
@@ -84,13 +127,15 @@ fall back to shared GPUs if memory validation fails.
    to remove cluster-scoped resources; do not adopt, remove, or reinstall a
    separately managed plugin without an explicitly reviewed migration.
 5. Use bounded readiness waits. Verify actual model-child flags, threads,
-   context, slots and offload; health, endpoints, preserved caches, assigned
-   devices, and representative memory fit. Router `/health` alone does not
-   prove lazy-loaded model readiness.
+   context, slots and offload; model API behavior, endpoints, preserved caches,
+   assigned devices, representative memory fit, and Code Factory integration.
+   Router `/health` alone proves neither lazy/model-loaded readiness nor
+   end-to-end consumer compatibility.
 6. Preapprove rollback artifact/values, permissions, recovery bounds and
    retained-storage checks. Stop and inspect on failure. No automatic rollback
    or storage mutation is implied. A rollback that restores unreserved GPU
    workloads also requires a controlled stop to prevent GPU co-residence.
 
-No live readiness, throughput, VRAM peak, or latency improvement is claimed by
-source renders or chart tests.
+No live Code Factory integration, readiness, throughput, VRAM peak, or latency
+improvement is claimed by source renders or chart tests. Live compatibility
+and readiness remain **UNKNOWN** until separately verified.
