@@ -3,12 +3,14 @@ import subprocess
 from pathlib import Path
 
 import yaml
+from jsonschema import Draft202012Validator
 
 ROOT = Path(__file__).resolve().parents[1]
 CHART = ROOT / "helm/inference"
+WORKFLOW = ROOT / ".github/workflows/ci.yml"
 
 
-def test_inference_request_path_tls_and_release_readiness():
+def functional_values():
     values = yaml.safe_load((CHART / "values.yaml").read_text())
     values["inference"]["servers"] = [
         {
@@ -61,19 +63,29 @@ def test_inference_request_path_tls_and_release_readiness():
         }],
         "certManager": {"enabled": False, "issuerName": "", "issuerKind": "ClusterIssuer"},
     }
+    return values
+
+
+def render(values, *, check=True):
     serialized = yaml.safe_dump(values)
     lint = subprocess.run(
         ["helm", "lint", "--strict", str(CHART), "--values", "-"],
         input=serialized, text=True, capture_output=True, check=False,
     )
-    assert lint.returncode == 0, lint.stderr
-    rendered = subprocess.run(
+    if lint.returncode:
+        return lint
+    return subprocess.run(
         [
             "helm", "template", "inference", str(CHART),
             "--namespace", "inference", "--values", "-",
         ],
-        input=serialized, text=True, capture_output=True, check=True,
+        input=serialized, text=True, capture_output=True, check=check,
     )
+
+
+def test_inference_request_path_tls_and_release_readiness():
+    values = functional_values()
+    rendered = render(values)
     resources = [item for item in yaml.safe_load_all(rendered.stdout) if item]
     deployments = {
         item["metadata"]["name"]: item
@@ -82,12 +94,6 @@ def test_inference_request_path_tls_and_release_readiness():
     services = {
         item["metadata"]["name"]: item
         for item in resources if item["kind"] == "Service"
-    }
-    contract = json.loads((CHART / "inference-contract.json").read_text())
-    assert contract["service"] == {
-        "port": 8000,
-        "basePath": "/v1",
-        "healthPath": "/health",
     }
     for profile in ("inference-p40", "inference-cpu"):
         container = deployments[profile]["spec"]["template"]["spec"]["containers"][0]
@@ -112,3 +118,54 @@ def test_inference_request_path_tls_and_release_readiness():
         ("/v1", "inference-p40", 8000),
         ("/judge/v1", "inference-cpu", 8000),
     }
+
+
+def test_versioned_contract_matches_schema_and_chart_metadata():
+    schema = json.loads((CHART / "inference-contract.schema.json").read_text())
+    contract = json.loads((CHART / "inference-contract.json").read_text())
+    Draft202012Validator.check_schema(schema)
+    Draft202012Validator(schema).validate(contract)
+    chart = yaml.safe_load((CHART / "Chart.yaml").read_text())
+
+    assert chart["version"] == contract["contractVersion"]
+    assert chart["annotations"][
+        "codefactory.utopiklab.com/inference-contract-version"
+    ] == contract["contractVersion"]
+    assert contract["service"] == {
+        "port": 8000,
+        "basePath": "/v1",
+        "healthPath": "/health",
+    }
+    assert contract["profiles"]["inference-p40"]["routingRoles"] == ["coder", "worker"]
+    assert contract["profiles"]["inference-cpu"]["routingRoles"] == ["judge"]
+
+
+def test_chart_rejects_an_ambiguous_duplicate_profile():
+    values = functional_values()
+    values["inference"]["servers"].append(
+        dict(values["inference"]["servers"][0]))
+    result = render(values, check=False)
+
+    assert result.returncode != 0
+    assert "profile names must be unique" in result.stderr
+
+
+def test_publication_requires_validation_and_verifies_immutable_source():
+    workflow = yaml.load(WORKFLOW.read_text(), Loader=yaml.BaseLoader)
+    publish = workflow["jobs"]["publish-chart"]
+    script = next(
+        step["run"] for step in publish["steps"]
+        if step.get("name") == "Package and publish chart"
+    )
+
+    assert publish["needs"] == ["functional"]
+    condition = " ".join(publish["if"].split())
+    assert "success()" in condition
+    assert "vars.HELM_CHART_PUBLISH_ENABLED == 'true'" in condition
+    assert "Refusing to overwrite existing released chart version" in script
+    assert 'source_version="0.0.0-sha.${GITHUB_SHA}"' in next(
+        step["run"] for step in publish["steps"]
+        if step.get("id") == "chart-version"
+    )
+    assert "oras resolve" in script
+    assert "source_revision" in script
