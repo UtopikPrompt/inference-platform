@@ -180,17 +180,15 @@ Thinktank integration discovery is in
 
 ## CI Pipeline
 
-CI runs Python lint, tests, strict Helm lint/render validation, and optional
-chart publication. The runtime image is upstream and digest-pinned, so this
+CI runs one functional chart contract with no lint job or test matrix. It
+validates the configured inference request path, TLS routing, Service ports,
+readiness probe, and role-specific deployments by linting and rendering the
+real Helm chart. The runtime image is upstream and digest-pinned, so this
 repository does not build a container image.
 
 ## Local Validation
 
 ```sh
 python3 -m pip install -r requirements-test.txt
-python3 -m pip install ruff
-ruff check tests/
-python3 -m pytest tests/ -v -ra --durations=10 --junitxml=test-results/pytest.xml
-helm lint --strict helm/inference
-helm template inference helm/inference --namespace inference
+python3 -m pytest tests/test_functional.py -q --basetemp=.pytest-tmp
 ```
