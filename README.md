@@ -151,6 +151,8 @@ those controls independently. Legacy `entrypoints`, `middlewares`, and `method`
 values were ignored and are not supported.
 
 See [the GPU/runtime contract and migration prerequisites](docs/inference-gpu-contract.md).
+The versioned consumer interface is documented in
+[Inference Integration Contract](docs/design/inference-integration-contract.md).
 `Recreate` avoids replacement surge for one profile, but rollout sequencing must
 account for available GPU capacity and any existing unreserved workloads.
 
@@ -172,6 +174,9 @@ for the consumer deployment path. The current source configuration pins the
 required chart and image digests; live Code Factory compatibility, successful
 model loading, service reachability, and end-to-end readiness are **UNKNOWN**
 and must not be inferred from source renders or this chart's `/health` probe.
+
+Thinktank integration discovery is in
+[Inference in the Code Factory Context](docs/design/inference-in-codefactory-context.md).
 
 ## CI Pipeline
 

@@ -4,11 +4,14 @@ name: inference
 description: >
   llama.cpp inference servers with named profiles, configurable server arguments and model weights from a shared PVC.
 type: application
-version: "0.0.0"
+version: "1.0.0"
 appVersion: "0.1.0"
 annotations:
   license: MIT
   org.opencontainers.image.revision: ""
+  codefactory.utopiklab.com/inference-contract-version: "1.0.0"
+  codefactory.utopiklab.com/responsibility: application-runtime
+  codefactory.utopiklab.com/governance: "Cluster selection, namespaces, storage binding, TLS, credentials, and release authorization belong to infra-codefactory."
 keywords:
 - inference
 - k8s

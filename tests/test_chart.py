@@ -132,7 +132,9 @@ def test_ci_workflow_matrix_partition_and_dependencies(tmp_path):
         "TEST_PATH_FORMAT": "tests",
     }
     effective = {key.removesuffix("_FORMAT"): value.format("shared") for key, value in defaults.items()}
-    assert (ROOT / effective["TEST_REQUIREMENTS"]).read_text().splitlines() == ["pytest", "PyYAML>=6,<7"]
+    assert (ROOT / effective["TEST_REQUIREMENTS"]).read_text().splitlines() == [
+        "pytest", "PyYAML>=6,<7", "jsonschema>=4.23,<5",
+    ]
     assert "env" not in test_job
     steps = {step["name"]: step for step in test_job["steps"]}
     assert steps["Set up Helm"]["uses"] == "azure/setup-helm@v4"
@@ -438,8 +440,12 @@ class ChartTests(unittest.TestCase):
             login_step["run"],
         )
         chart = yaml.safe_load((CHART / "Chart.yaml").read_text())
-        self.assertEqual(chart["version"], "0.0.0")
+        self.assertEqual(chart["version"], "1.0.0")
         self.assertEqual(chart["annotations"]["org.opencontainers.image.revision"], "")
+        self.assertEqual(
+            chart["annotations"]["codefactory.utopiklab.com/inference-contract-version"],
+            "1.0.0",
+        )
         self.assertIn('chart_version="0.0.0-dev"', version_step["run"])
 
     def render(self, namespace=True, pv=False, extra=(), release_namespace="inference", values=None):
