@@ -30,10 +30,10 @@ commit-addressed source package. Consumers use `helm pull --version` for the
 configured exact version and must not fall back to a mutable
 `dev` or `latest` alias. Product release-manifest JSON and intermediate
 chart/image manifest artifacts are not generated.
-The checked-in `helm/inference/Chart.yaml` version is only a valid placeholder;
-the workflow supplies the published package version. The checked-in chart
-metadata is chart version `0.0.0` and app version `0.1.0`. Pull requests remain
-validation-only. The runtime image pin is unchanged.
+The checked-in `helm/inference/Chart.yaml` version is the current chart
+contract version. The workflow supplies an immutable source version or release
+version when packaging. Pull requests remain validation-only. The runtime image
+pin is a digest-only registry reference validated by the chart schema.
 
 The workflow does not set package visibility. Verify the desired visibility
 and ensure consuming infrastructure has read access before enabling publication.

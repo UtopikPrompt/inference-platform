@@ -15,6 +15,26 @@ CHART = ROOT / "helm/inference"
 WORKFLOW = ROOT / ".github/workflows/ci.yml"
 
 
+class UniqueKeyLoader(yaml.SafeLoader):
+    pass
+
+
+def construct_unique_mapping(loader, node, deep=False):
+    mapping = {}
+    for key_node, value_node in node.value:
+        key = loader.construct_object(key_node, deep=deep)
+        if key in mapping:
+            raise AssertionError(f"duplicate Helm mapping key {key!r}")
+        mapping[key] = loader.construct_object(value_node, deep=deep)
+    return mapping
+
+
+UniqueKeyLoader.add_constructor(
+    yaml.resolver.BaseResolver.DEFAULT_MAPPING_TAG,
+    construct_unique_mapping,
+)
+
+
 def configured_values():
     values = yaml.safe_load((CHART / "values.yaml").read_text())
     values["inference"]["servers"] = [
@@ -401,6 +421,19 @@ def test_ci_has_no_release_manifest_pipeline():
 
 
 class ChartTests(unittest.TestCase):
+    def test_rendered_manifests_have_unique_mapping_keys(self):
+        result = subprocess.run(
+            [
+                "helm", "template", "inference", str(CHART),
+                "--namespace", "inference", "--values", "-",
+            ],
+            input=yaml.safe_dump(configured_values()),
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+        self.assertTrue(list(yaml.load_all(result.stdout, Loader=UniqueKeyLoader)))
+
     def test_namespace_is_not_a_chart_value(self):
         values = yaml.safe_load((CHART / "values.yaml").read_text())
         schema = yaml.safe_load((CHART / "values.schema.json").read_text())
