@@ -31,17 +31,21 @@ configured exact version and must not fall back to a mutable
 `dev` or `latest` alias. Product release-manifest JSON and intermediate
 chart/image manifest artifacts are not generated.
 The checked-in `helm/inference/Chart.yaml` version is only a valid placeholder;
-the workflow supplies the package version. Pull requests remain
+the workflow supplies the published package version. The checked-in chart
+metadata is chart version `0.0.0` and app version `0.1.0`. Pull requests remain
 validation-only. The runtime image pin is unchanged.
 
 The workflow does not set package visibility. Verify the desired visibility
 and ensure consuming infrastructure has read access before enabling publication.
 
-## Storage and Ownership in 0.2.0
+## Current Chart Contract
 
-The chart creates a Namespace by default, but local PV creation is disabled.
-Consuming values own node names, physical paths, capacity, storage
-class/binding, routing, server profiles, and hardware topology.
+The chart creates a Namespace by default and always renders a PVC. Optional
+local PV creation is disabled by default; when enabled, it creates a
+Kubernetes `local` PV backed by the configured absolute host path and with node
+affinity. This is not a pod `hostPath` volume. Consuming values own node names,
+physical paths, capacity, storage class/binding, routing, server profiles, and
+hardware topology.
 `namespaces.create` and `inference.pv.create` independently control Namespace
 and PV management. Helm's
 `--namespace` selects the namespace for every namespaced resource. There is no
@@ -55,8 +59,11 @@ request NVIDIA GPUs. They are intentionally not installed or owned by this
 workload chart and should be managed through the cluster's infrastructure
 process.
 
-The PVC is always rendered. Configured server profiles mount it, retaining
-`LLAMA_CACHE=/models/llama.cpp/<profile-name>`. It explicitly binds
+The PVC is always rendered with `ReadWriteOnce` access. Every configured
+profile shares that PVC for model data and caches. Configured profiles mount it,
+retaining `LLAMA_CACHE=/models/llama.cpp/<profile-name>` beneath each profile's
+configured cache root. RWO and one shared claim do not guarantee cross-node
+concurrent writes or per-pod storage isolation. The PVC explicitly binds
 `inference.pvc.volumeName` when supplied; otherwise it binds the chart-created
 PV if enabled, or allows provisioning by the cluster. `inference.pvc.name`
 defaults to `inference-models`. The generic request is `1Gi`; set the verified
@@ -94,8 +101,12 @@ Helm release that previously managed cluster resources requires separate
 operator review of stored release manifests; new keep annotations do not
 retroactively protect older revisions from deletion.
 
-Each configured `inference.servers` profile has its own Deployment, fixed-size
-HPA, and ClusterIP Service. The chart provides no default server roles.
+Each configured `inference.servers` profile is generic: the chart supplies no
+default server roles or organization-specific profile names. Each profile has
+its own Deployment, fixed-replica HPA, and Service; the omitted Service type
+uses Kubernetes' `ClusterIP` default. `minReplicas` and `maxReplicas` both
+equal the profile's `replicas` value, so the HPA does not dynamically scale the
+Deployment.
 Services use client-IP affinity so a caller's native model preparation and
 inference requests reach the same router process, whose model registry is
 process-local.
@@ -106,8 +117,11 @@ values; it selects a hardware class, not an individual GPU. The model and server
 argument arrays are passed to `llama-server` as individual arguments. The chart
 adds `--host 0.0.0.0` and `--port` from `service.port`; do not add `--host` or
 `--port` in either argument array. Probes and the Service target the named HTTP
-container port, so the configured port stays coherent end to end. Profiles
-share the configured model PVC but retain separate native-download caches.
+container port, so the configured port stays coherent end to end. Startup,
+readiness, and liveness probes all use `/health`. That endpoint establishes
+router health only; it is not verified model-loaded or model-API readiness.
+Profiles share the configured model PVC but retain separate native-download
+caches by profile name.
 `inference.imagePullSecrets` remains optional.
 
 Resource maps use Kubernetes resource names and are supplied per profile.
@@ -131,12 +145,33 @@ chart adds the appropriate issuer annotation but does not install cert-manager
 or create the issuer. Operators must provide a working issuer, solver, ingress
 controller, DNS, and any required external reachability before rollout. Do not
 put issuer credentials in chart values. The chart does not assume public
-exposure or authentication. Legacy `entrypoints`, `middlewares`, and `method`
+exposure or provide an authentication, authorization, NetworkPolicy, metrics,
+tracing, logging, or dashboard guarantee. Consumers must evaluate and supply
+those controls independently. Legacy `entrypoints`, `middlewares`, and `method`
 values were ignored and are not supported.
 
 See [the GPU/runtime contract and migration prerequisites](docs/inference-gpu-contract.md).
 `Recreate` avoids replacement surge for one profile, but rollout sequencing must
 account for available GPU capacity and any existing unreserved workloads.
+
+## Consumer-Owned Deployment and CodeFactory
+
+Chart artifacts and images are inputs to a consumer-owned, immutable deployment:
+the organization configuration selects exact chart coordinates, namespaces,
+profiles, storage, and image references and its operator performs deployment.
+This repository does not create a Code Factory release, grant cluster access,
+or prove a live deployment.
+
+The cross-repository source of truth for UtopikLab rollout coordinates and
+operations is [`infra-codefactory`](https://github.com/UtopikLab/infra-codefactory):
+see its
+[organization configuration](https://github.com/UtopikLab/infra-codefactory/blob/main/organizations/utopiklab.yaml)
+for immutable chart/image pins and
+[rollout contract](https://github.com/UtopikLab/infra-codefactory/blob/main/docs/organization-rollouts.md)
+for the consumer deployment path. The current source configuration pins the
+required chart and image digests; live Code Factory compatibility, successful
+model loading, service reachability, and end-to-end readiness are **UNKNOWN**
+and must not be inferred from source renders or this chart's `/health` probe.
 
 ## CI Pipeline
 

@@ -787,5 +787,16 @@ class ChartTests(unittest.TestCase):
                 self.assertIn("schema", result.stdout + result.stderr)
 
 
+def test_runtime_image_is_digest_only_and_unchanged():
+    values = yaml.safe_load(
+        (Path(__file__).resolve().parents[1] / "helm/inference/values.yaml").read_text())
+    image = values["inference"]["image"]
+    assert image == (
+        "ghcr.io/ggml-org/llama.cpp:server-cuda"
+        "@sha256:1bacc872b168d2d10bfd8c220336f5a2cd464c07605936ec146ee5198832ffce"
+    )
+    assert re.fullmatch(r"[^@\s]+@sha256:[a-f0-9]{64}", image)
+
+
 if __name__ == "__main__":
     unittest.main()
