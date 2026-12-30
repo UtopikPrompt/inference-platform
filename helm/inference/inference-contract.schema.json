@@ -1,0 +1,64 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["apiVersion", "contractVersion", "service", "profiles"],
+  "properties": {
+    "apiVersion": {"const": "inference.codefactory.utopiklab/v1"},
+    "contractVersion": {"const": "1.0.0"},
+    "service": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["port", "basePath", "healthPath"],
+      "properties": {
+        "port": {"const": 8000},
+        "basePath": {"const": "/v1"},
+        "healthPath": {"const": "/health"}
+      }
+    },
+    "profiles": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["inference-p40", "inference-cpu"],
+      "properties": {
+        "inference-p40": {"$ref": "#/$defs/profile"},
+        "inference-cpu": {"$ref": "#/$defs/profile"}
+      }
+    }
+  },
+  "$defs": {
+    "profile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["accelerator", "requiredResources", "routingRoles"],
+      "properties": {
+        "accelerator": {"enum": ["none", "nvidia.com/gpu"]},
+        "requiredResources": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["requests", "limits"],
+          "properties": {
+            "requests": {
+              "type": "array",
+              "minItems": 2,
+              "uniqueItems": true,
+              "items": {"type": "string"}
+            },
+            "limits": {
+              "type": "array",
+              "minItems": 2,
+              "uniqueItems": true,
+              "items": {"type": "string"}
+            }
+          }
+        },
+        "routingRoles": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {"enum": ["coder", "worker", "judge"]}
+        }
+      }
+    }
+  }
+}

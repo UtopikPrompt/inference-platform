@@ -1,0 +1,27 @@
+{
+  "apiVersion": "inference.codefactory.utopiklab/v1",
+  "contractVersion": "1.0.0",
+  "service": {
+    "port": 8000,
+    "basePath": "/v1",
+    "healthPath": "/health"
+  },
+  "profiles": {
+    "inference-p40": {
+      "accelerator": "nvidia.com/gpu",
+      "requiredResources": {
+        "requests": ["cpu", "memory", "nvidia.com/gpu"],
+        "limits": ["cpu", "memory", "nvidia.com/gpu"]
+      },
+      "routingRoles": ["coder", "worker"]
+    },
+    "inference-cpu": {
+      "accelerator": "none",
+      "requiredResources": {
+        "requests": ["cpu", "memory"],
+        "limits": ["cpu", "memory"]
+      },
+      "routingRoles": ["judge"]
+    }
+  }
+}

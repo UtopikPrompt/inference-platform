@@ -30,10 +30,10 @@ commit-addressed source package. Consumers use `helm pull --version` for the
 configured exact version and must not fall back to a mutable
 `dev` or `latest` alias. Product release-manifest JSON and intermediate
 chart/image manifest artifacts are not generated.
-The checked-in `helm/inference/Chart.yaml` version is only a valid placeholder;
-the workflow supplies the published package version. The checked-in chart
-metadata is chart version `0.0.0` and app version `0.1.0`. Pull requests remain
-validation-only. The runtime image pin is unchanged.
+The checked-in `helm/inference/Chart.yaml` version is the current chart
+contract version. The workflow supplies an immutable source version or release
+version when packaging. Pull requests remain validation-only. The runtime image
+pin is a digest-only registry reference validated by the chart schema.
 
 The workflow does not set package visibility. Verify the desired visibility
 and ensure consuming infrastructure has read access before enabling publication.
@@ -151,6 +151,8 @@ those controls independently. Legacy `entrypoints`, `middlewares`, and `method`
 values were ignored and are not supported.
 
 See [the GPU/runtime contract and migration prerequisites](docs/inference-gpu-contract.md).
+The versioned consumer interface is documented in
+[Inference Integration Contract](docs/design/inference-integration-contract.md).
 `Recreate` avoids replacement surge for one profile, but rollout sequencing must
 account for available GPU capacity and any existing unreserved workloads.
 
@@ -172,6 +174,9 @@ for the consumer deployment path. The current source configuration pins the
 required chart and image digests; live Code Factory compatibility, successful
 model loading, service reachability, and end-to-end readiness are **UNKNOWN**
 and must not be inferred from source renders or this chart's `/health` probe.
+
+Thinktank integration discovery is in
+[Inference in the Code Factory Context](docs/design/inference-in-codefactory-context.md).
 
 ## CI Pipeline
 
